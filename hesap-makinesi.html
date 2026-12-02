@@ -1,0 +1,321 @@
+<title>Hesap Makinesi</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: tek ekran, üstte büyük ekran, altta 4x5 tuş takımı. Aksan: sıcak turuncu sadece işlem tuşlarında. */
+:root {
+  --bg: #eceef2;
+  --panel: #f7f8fa;
+  --fg: #16181d;
+  --muted: #6b7180;
+  --key: #ffffff;
+  --key-fg: #16181d;
+  --fn: #dde0e8;
+  --accent: #e8590c;
+  --accent-fg: #ffffff;
+  --accent-soft: #fde3d3;
+  --shadow: 0 1px 0 rgba(20,24,34,.08), 0 2px 6px rgba(20,24,34,.06);
+  --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-num: "Space Grotesk", "Inter", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101216;
+    --panel: #171a20;
+    --fg: #f1f3f7;
+    --muted: #8b92a3;
+    --key: #222630;
+    --key-fg: #f1f3f7;
+    --fn: #2e3340;
+    --accent: #ff7a2f;
+    --accent-fg: #1a0e05;
+    --accent-soft: #3a2415;
+    --shadow: 0 1px 0 rgba(0,0,0,.4);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101216;
+  --panel: #171a20;
+  --fg: #f1f3f7;
+  --muted: #8b92a3;
+  --key: #222630;
+  --key-fg: #f1f3f7;
+  --fn: #2e3340;
+  --accent: #ff7a2f;
+  --accent-fg: #1a0e05;
+  --accent-soft: #3a2415;
+  --shadow: 0 1px 0 rgba(0,0,0,.4);
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-ui);
+  padding-block: 12px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex;
+  justify-content: center;
+}
+.calc {
+  width: 100%;
+  max-width: 420px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.brand {
+  flex: 0 0 auto;
+  text-align: center;
+  font-family: var(--font-num);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  padding-top: 4px;
+}
+.screen {
+  flex: 0 0 auto;
+  min-height: 150px;
+  background: var(--panel);
+  border-radius: 20px;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+.expr {
+  font-size: 16px;
+  color: var(--muted);
+  min-height: 22px;
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.value {
+  font-family: var(--font-num);
+  font-weight: 500;
+  font-size: 56px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.keys {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+button {
+  font-family: var(--font-num);
+  font-size: 26px;
+  font-weight: 500;
+  border: 0;
+  border-radius: 18px;
+  background: var(--key);
+  color: var(--key-fg);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  min-height: 52px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .06s ease, filter .12s ease;
+}
+button:active { transform: scale(.96); filter: brightness(.94); }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button.fn { background: var(--fn); font-size: 22px; }
+button.op { background: var(--accent-soft); color: var(--accent); font-size: 30px; }
+button.op.active { background: var(--accent); color: var(--accent-fg); }
+button.eq { background: var(--accent); color: var(--accent-fg); font-size: 30px; }
+button.zero { grid-column: span 2; }
+@media (prefers-reduced-motion: reduce) { button { transition: none; } }
+@media (max-height: 640px) { .screen { min-height: 110px; } .value { font-size: 44px; } button { font-size: 22px; } }
+</style>
+
+<main class="calc" aria-label="Hesap makinesi">
+  <header class="brand">Eymens Calculator</header>
+  <section class="screen" aria-live="polite">
+    <div class="expr" id="expr"></div>
+    <div class="value" id="value">0</div>
+  </section>
+  <section class="keys">
+    <button class="fn" id="k-clear" data-act="clear">AC</button>
+    <button class="fn" data-act="neg" aria-label="Eksi artı değiştir">±</button>
+    <button class="fn" data-act="pct" aria-label="Yüzde">%</button>
+    <button class="op" data-op="/" aria-label="Böl">÷</button>
+
+    <button data-d="7">7</button>
+    <button data-d="8">8</button>
+    <button data-d="9">9</button>
+    <button class="op" data-op="*" aria-label="Çarp">×</button>
+
+    <button data-d="4">4</button>
+    <button data-d="5">5</button>
+    <button data-d="6">6</button>
+    <button class="op" data-op="-" aria-label="Çıkar">−</button>
+
+    <button data-d="1">1</button>
+    <button data-d="2">2</button>
+    <button data-d="3">3</button>
+    <button class="op" data-op="+" aria-label="Topla">+</button>
+
+    <button class="zero" data-d="0">0</button>
+    <button data-act="dot" aria-label="Virgül">,</button>
+    <button class="eq" data-act="eq" aria-label="Eşittir">=</button>
+  </section>
+</main>
+
+<script>
+(function () {
+  var cur = "0", prev = null, op = null, fresh = false, exprText = "";
+  var valueEl = document.getElementById("value");
+  var exprEl = document.getElementById("expr");
+  var clearBtn = document.getElementById("k-clear");
+  var opBtns = document.querySelectorAll("button[data-op]");
+  var SYM = { "+": "+", "-": "−", "*": "×", "/": "÷" };
+
+  function fmtNum(n) {
+    if (!isFinite(n)) return "Hata";
+    var s = String(parseFloat(Number(n).toPrecision(12)));
+    if (/e/i.test(s)) return s.replace(".", ",");
+    return fmtStr(s);
+  }
+  function fmtStr(s) {
+    var neg = s.charAt(0) === "-";
+    if (neg) s = s.slice(1);
+    var parts = s.split(".");
+    var ip = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    var out = ip + (parts.length > 1 ? "," + parts[1] : "");
+    return (neg ? "-" : "") + out;
+  }
+  function compute(a, b, o) {
+    if (o === "+") return a + b;
+    if (o === "-") return a - b;
+    if (o === "*") return a * b;
+    if (o === "/") return b === 0 ? NaN : a / b;
+    return b;
+  }
+  function render() {
+    var shown = cur === "Hata" ? "Hata" : fmtStr(cur);
+    valueEl.textContent = shown;
+    var len = shown.length;
+    valueEl.style.fontSize = len > 14 ? "30px" : len > 11 ? "38px" : len > 8 ? "46px" : "";
+    exprEl.textContent = exprText;
+    clearBtn.textContent = (cur === "0" && prev === null) ? "AC" : "C";
+    opBtns.forEach(function (b) {
+      b.classList.toggle("active", fresh && op === b.getAttribute("data-op") && prev !== null && exprText.slice(-1) !== "=");
+    });
+  }
+  function digit(d) {
+    if (cur === "Hata") reset();
+    if (fresh) { cur = "0"; fresh = false; if (exprText.slice(-1) === "=") exprText = ""; }
+    if (cur === "0") cur = d;
+    else if (cur === "-0") cur = "-" + d;
+    else if (cur.replace(/[-.]/g, "").length < 15) cur += d;
+    render();
+  }
+  function dot() {
+    if (cur === "Hata") reset();
+    if (fresh) { cur = "0"; fresh = false; if (exprText.slice(-1) === "=") exprText = ""; }
+    if (cur.indexOf(".") === -1) cur += ".";
+    render();
+  }
+  function setOp(o) {
+    if (cur === "Hata") return;
+    if (op && prev !== null && !fresh) {
+      var r = compute(prev, parseFloat(cur), op);
+      if (!isFinite(r)) { error(); return; }
+      prev = parseFloat(Number(r).toPrecision(12));
+      cur = String(prev);
+    } else if (!(op && fresh && prev !== null)) {
+      prev = parseFloat(cur);
+    }
+    op = o;
+    fresh = true;
+    exprText = fmtNum(prev) + " " + SYM[o];
+    render();
+  }
+  function equals() {
+    if (cur === "Hata" || op === null || prev === null) return;
+    var b = parseFloat(cur);
+    var r = compute(prev, b, op);
+    var text = fmtNum(prev) + " " + SYM[op] + " " + fmtNum(b) + " =";
+    if (!isFinite(r)) { error(); exprText = text; render(); return; }
+    cur = String(parseFloat(Number(r).toPrecision(12)));
+    exprText = text;
+    prev = null; op = null; fresh = true;
+    render();
+  }
+  function error() { cur = "Hata"; prev = null; op = null; fresh = true; exprText = ""; render(); }
+  function reset() { cur = "0"; prev = null; op = null; fresh = false; exprText = ""; }
+  function clear() {
+    if (cur === "0" && prev !== null) { reset(); }
+    else if (cur !== "0" && prev !== null) { cur = "0"; fresh = false; }
+    else reset();
+    render();
+  }
+  function back() {
+    if (fresh || cur === "Hata") return;
+    cur = cur.length > 1 && !(cur.length === 2 && cur.charAt(0) === "-") ? cur.slice(0, -1) : "0";
+    render();
+  }
+  function neg() {
+    if (cur === "Hata" || cur === "0") return;
+    cur = cur.charAt(0) === "-" ? cur.slice(1) : "-" + cur;
+    render();
+  }
+  function pct() {
+    if (cur === "Hata") return;
+    var v = parseFloat(cur);
+    if (prev !== null && op && (op === "+" || op === "-")) v = prev * v / 100;
+    else v = v / 100;
+    cur = String(parseFloat(Number(v).toPrecision(12)));
+    fresh = false;
+    render();
+  }
+
+  document.querySelector(".keys").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    if (b.hasAttribute("data-d")) digit(b.getAttribute("data-d"));
+    else if (b.hasAttribute("data-op")) setOp(b.getAttribute("data-op"));
+    else {
+      var a = b.getAttribute("data-act");
+      if (a === "dot") dot();
+      else if (a === "eq") equals();
+      else if (a === "clear") clear();
+      else if (a === "neg") neg();
+      else if (a === "pct") pct();
+    }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var k = e.key;
+    if (/^[0-9]$/.test(k)) digit(k);
+    else if (k === "," || k === ".") dot();
+    else if (k === "+" || k === "-" || k === "*" || k === "/") { e.preventDefault(); setOp(k); }
+    else if (k === "Enter" || k === "=") { e.preventDefault(); equals(); }
+    else if (k === "Backspace") back();
+    else if (k === "Escape") { reset(); render(); }
+    else if (k === "%") pct();
+    else return;
+  });
+
+  render();
+})();
+</script>
